@@ -6,37 +6,30 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
-import { Input } from '../ui/input';
-import { Textarea } from '../ui/textarea';
-import { Label } from '../ui/label';
 import { useToast } from '../../hooks/use-toast';
+import ReportIssue from './ReportIssue';
+import StatusNotification from '../common/StatusNotification';
 import { 
   Plus, 
   MapPin, 
   Clock, 
   AlertCircle, 
   CheckCircle, 
-  Camera,
   LogOut,
   User,
   Home,
-  List
+  List,
+  Bell,
+  TrendingUp
 } from 'lucide-react';
 
 const CitizenDashboard = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { issues, addIssue } = useLocalStorage();
+  const { issues } = useLocalStorage();
   const { toast } = useToast();
   
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [reportForm, setReportForm] = useState({
-    title: '',
-    description: '',
-    priority: 'medium',
-    location: null
-  });
-  const [isReporting, setIsReporting] = useState(false);
 
   // Get user's reported issues
   const userIssues = issues.filter(issue => 
@@ -48,78 +41,12 @@ const CitizenDashboard = () => {
     navigate('/login');
   };
 
-  const getCurrentLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setReportForm({
-            ...reportForm,
-            location: {
-              lat: position.coords.latitude,
-              lng: position.coords.longitude
-            }
-          });
-          toast({
-            title: "Location captured",
-            description: "Your current location has been added to the report.",
-          });
-        },
-        (error) => {
-          toast({
-            title: "Location Error",
-            description: "Unable to get your location. Please try again.",
-            variant: "destructive"
-          });
-        }
-      );
-    } else {
-      toast({
-        title: "Location Not Supported",
-        description: "Geolocation is not supported by this browser.",
-        variant: "destructive"
-      });
-    }
-  };
-
-  const handleReportSubmit = (e) => {
-    e.preventDefault();
-    setIsReporting(true);
-
-    if (!reportForm.location) {
-      toast({
-        title: "Location Required",
-        description: "Please capture your location before submitting.",
-        variant: "destructive"
-      });
-      setIsReporting(false);
-      return;
-    }
-
-    const newIssue = {
-      title: reportForm.title,
-      description: reportForm.description,
-      location: reportForm.location,
-      status: 'reported',
-      priority: reportForm.priority,
-      report_count: 1,
-      reported_by: [user.id]
-    };
-
-    addIssue(newIssue);
-
-    toast({
-      title: "Issue Reported Successfully",
-      description: "Your issue has been submitted and will be reviewed by the authorities.",
-    });
-
-    setReportForm({
-      title: '',
-      description: '',
-      priority: 'medium',
-      location: null
-    });
+  const handleIssueSubmitted = () => {
     setActiveTab('my-issues');
-    setIsReporting(false);
+    toast({
+      title: "Issue Submitted Successfully",
+      description: "You'll receive notifications about status updates.",
+    });
   };
 
   const getStatusColor = (status) => {
@@ -143,8 +70,32 @@ const CitizenDashboard = () => {
     }
   };
 
+  const getCategoryIcon = (category) => {
+    const icons = {
+      'road_damage': '🛣️',
+      'garbage': '🗑️',
+      'streetlight': '💡',
+      'water_supply': '💧',
+      'public_safety': '🚨',
+      'parks': '🌳',
+      'other': '📝'
+    };
+    return icons[category] || '📝';
+  };
+
+  // Calculate statistics
+  const stats = {
+    total: userIssues.length,
+    resolved: userIssues.filter(issue => issue.status === 'resolved').length,
+    inProgress: userIssues.filter(issue => ['assigned', 'in_progress'].includes(issue.status)).length,
+    reported: userIssues.filter(issue => issue.status === 'reported').length
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
+      {/* Status Notifications */}
+      <StatusNotification />
+
       {/* Header */}
       <header className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -194,14 +145,14 @@ const CitizenDashboard = () => {
 
           <TabsContent value="dashboard" className="space-y-6">
             {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Total Reports</CardTitle>
-                  <AlertCircle className="h-4 w-4 text-orange-500" />
+                  <AlertCircle className="h-4 w-4 text-blue-500" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{userIssues.length}</div>
+                  <div className="text-2xl font-bold">{stats.total}</div>
                   <p className="text-xs text-muted-foreground">Issues reported by you</p>
                 </CardContent>
               </Card>
@@ -212,9 +163,7 @@ const CitizenDashboard = () => {
                   <CheckCircle className="h-4 w-4 text-green-500" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">
-                    {userIssues.filter(issue => issue.status === 'resolved').length}
-                  </div>
+                  <div className="text-2xl font-bold">{stats.resolved}</div>
                   <p className="text-xs text-muted-foreground">Successfully resolved</p>
                 </CardContent>
               </Card>
@@ -225,12 +174,19 @@ const CitizenDashboard = () => {
                   <Clock className="h-4 w-4 text-blue-500" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">
-                    {userIssues.filter(issue => 
-                      ['assigned', 'in_progress'].includes(issue.status)
-                    ).length}
-                  </div>
+                  <div className="text-2xl font-bold">{stats.inProgress}</div>
                   <p className="text-xs text-muted-foreground">Being worked on</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Pending</CardTitle>
+                  <Clock className="h-4 w-4 text-orange-500" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{stats.reported}</div>
+                  <p className="text-xs text-muted-foreground">Awaiting assignment</p>
                 </CardContent>
               </Card>
             </div>
@@ -239,7 +195,7 @@ const CitizenDashboard = () => {
             <Card>
               <CardHeader>
                 <CardTitle>Recent Issues</CardTitle>
-                <CardDescription>Your recently reported issues</CardDescription>
+                <CardDescription>Your recently reported issues and their status</CardDescription>
               </CardHeader>
               <CardContent>
                 {userIssues.length === 0 ? (
@@ -257,19 +213,33 @@ const CitizenDashboard = () => {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {userIssues.slice(0, 3).map((issue) => (
-                      <div key={issue.issue_id} className="flex items-center justify-between p-4 border rounded-lg">
-                        <div className="flex-1">
-                          <h4 className="font-medium text-gray-900">{issue.title}</h4>
-                          <p className="text-sm text-gray-500 mt-1">{issue.description}</p>
-                          <div className="flex items-center mt-2 space-x-4">
-                            <Badge className={`text-xs ${getPriorityColor(issue.priority)}`}>
-                              {issue.priority}
-                            </Badge>
-                            <span className="text-xs text-gray-500 flex items-center">
-                              <MapPin className="w-3 h-3 mr-1" />
-                              {issue.location.lat.toFixed(4)}, {issue.location.lng.toFixed(4)}
-                            </span>
+                    {userIssues.slice(0, 5).map((issue) => (
+                      <div key={issue.issue_id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 transition-colors">
+                        <div className="flex items-center space-x-4 flex-1">
+                          <div className="text-2xl">
+                            {getCategoryIcon(issue.category || issue.ai_predicted_category)}
+                          </div>
+                          <div className="flex-1">
+                            <h4 className="font-medium text-gray-900">{issue.title}</h4>
+                            <p className="text-sm text-gray-500 mt-1">{issue.description}</p>
+                            <div className="flex items-center mt-2 space-x-4">
+                              <Badge className={`text-xs ${getPriorityColor(issue.priority)}`}>
+                                {issue.priority}
+                              </Badge>
+                              <span className="text-xs text-gray-500 flex items-center">
+                                <MapPin className="w-3 h-3 mr-1" />
+                                {issue.location.lat.toFixed(4)}, {issue.location.lng.toFixed(4)}
+                              </span>
+                              <span className="text-xs text-gray-500 flex items-center">
+                                <Clock className="w-3 h-3 mr-1" />
+                                {new Date(issue.created_at).toLocaleDateString()}
+                              </span>
+                              {issue.report_count > 1 && (
+                                <Badge variant="secondary" className="text-xs">
+                                  {issue.report_count} reports
+                                </Badge>
+                              )}
+                            </div>
                           </div>
                         </div>
                         <Badge className={`${getStatusColor(issue.status)} text-white`}>
@@ -277,108 +247,54 @@ const CitizenDashboard = () => {
                         </Badge>
                       </div>
                     ))}
+                    {userIssues.length > 5 && (
+                      <div className="text-center pt-4">
+                        <Button 
+                          variant="outline" 
+                          onClick={() => setActiveTab('my-issues')}
+                        >
+                          View All {userIssues.length} Issues
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </CardContent>
             </Card>
+
+            {/* Community Impact */}
+            {userIssues.length > 0 && (
+              <Card className="bg-gradient-to-r from-blue-50 to-green-50 border-blue-200">
+                <CardHeader>
+                  <CardTitle className="flex items-center text-blue-900">
+                    <TrendingUp className="w-5 h-5 mr-2" />
+                    Your Community Impact
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-blue-800">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="text-center">
+                      <div className="text-2xl font-bold">{stats.total}</div>
+                      <p className="text-sm">Issues Reported</p>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold">{stats.resolved}</div>
+                      <p className="text-sm">Problems Solved</p>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold">
+                        {userIssues.reduce((sum, issue) => sum + issue.report_count, 0)}
+                      </div>
+                      <p className="text-sm">Total Reports</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           <TabsContent value="report-issue">
-            <Card>
-              <CardHeader>
-                <CardTitle>Report New Issue</CardTitle>
-                <CardDescription>Help improve your community by reporting issues</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleReportSubmit} className="space-y-6">
-                  <div className="space-y-2">
-                    <Label htmlFor="title">Issue Title</Label>
-                    <Input
-                      id="title"
-                      placeholder="Brief description of the issue"
-                      value={reportForm.title}
-                      onChange={(e) => setReportForm({...reportForm, title: e.target.value})}
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="description">Detailed Description</Label>
-                    <Textarea
-                      id="description"
-                      placeholder="Provide detailed information about the issue"
-                      value={reportForm.description}
-                      onChange={(e) => setReportForm({...reportForm, description: e.target.value})}
-                      required
-                      rows={4}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="priority">Priority Level</Label>
-                    <select
-                      id="priority"
-                      value={reportForm.priority}
-                      onChange={(e) => setReportForm({...reportForm, priority: e.target.value})}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                      <option value="critical">Critical</option>
-                    </select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>Location</Label>
-                    <div className="flex items-center space-x-4">
-                      <Button 
-                        type="button"
-                        variant="outline"
-                        onClick={getCurrentLocation}
-                        className="flex items-center"
-                      >
-                        <MapPin className="w-4 h-4 mr-2" />
-                        Capture Current Location
-                      </Button>
-                      {reportForm.location && (
-                        <span className="text-sm text-green-600 flex items-center">
-                          <CheckCircle className="w-4 h-4 mr-1" />
-                          Location captured
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>Photo (Optional)</Label>
-                    <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-                      <Camera className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                      <p className="text-sm text-gray-500">Photo upload simulated for prototype</p>
-                      <p className="text-xs text-gray-400">In production, this would upload to cloud storage</p>
-                    </div>
-                  </div>
-
-                  <Button 
-                    type="submit" 
-                    className="w-full bg-blue-600 hover:bg-blue-700"
-                    disabled={isReporting}
-                  >
-                    {isReporting ? (
-                      <>
-                        <Clock className="w-4 h-4 mr-2 animate-spin" />
-                        Submitting...
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-4 h-4 mr-2" />
-                        Submit Issue Report
-                      </>
-                    )}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
+            <ReportIssue onIssueSubmitted={handleIssueSubmitted} />
           </TabsContent>
 
           <TabsContent value="my-issues">
@@ -404,18 +320,32 @@ const CitizenDashboard = () => {
                 ) : (
                   <div className="space-y-4">
                     {userIssues.map((issue) => (
-                      <div key={issue.issue_id} className="border rounded-lg p-6 space-y-4">
+                      <div key={issue.issue_id} className="border rounded-lg p-6 space-y-4 hover:shadow-md transition-shadow">
                         <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <h3 className="text-lg font-medium text-gray-900">{issue.title}</h3>
-                            <p className="text-gray-600 mt-2">{issue.description}</p>
+                          <div className="flex items-start space-x-3 flex-1">
+                            <div className="text-2xl">
+                              {getCategoryIcon(issue.category || issue.ai_predicted_category)}
+                            </div>
+                            <div className="flex-1">
+                              <h3 className="text-lg font-medium text-gray-900">{issue.title}</h3>
+                              <p className="text-gray-600 mt-2">{issue.description}</p>
+                              
+                              {/* Category and AI Prediction */}
+                              {issue.ai_predicted_category && (
+                                <div className="mt-2">
+                                  <Badge variant="outline" className="text-xs">
+                                    AI Category: {issue.ai_predicted_category.replace('_', ' ')}
+                                  </Badge>
+                                </div>
+                              )}
+                            </div>
                           </div>
                           <Badge className={`${getStatusColor(issue.status)} text-white ml-4`}>
                             {issue.status.replace('_', ' ')}
                           </Badge>
                         </div>
                         
-                        <div className="flex items-center space-x-6 text-sm text-gray-500">
+                        <div className="flex items-center flex-wrap gap-6 text-sm text-gray-500">
                           <div className="flex items-center">
                             <MapPin className="w-4 h-4 mr-1" />
                             {issue.location.lat.toFixed(4)}, {issue.location.lng.toFixed(4)}
@@ -426,6 +356,48 @@ const CitizenDashboard = () => {
                           <div className="flex items-center">
                             <Clock className="w-4 h-4 mr-1" />
                             {new Date(issue.created_at).toLocaleDateString()}
+                          </div>
+                          {issue.report_count > 1 && (
+                            <Badge className="bg-blue-100 text-blue-800 text-xs">
+                              {issue.report_count} reports
+                            </Badge>
+                          )}
+                          {issue.resolved_at && (
+                            <div className="flex items-center text-green-600">
+                              <CheckCircle className="w-4 h-4 mr-1" />
+                              Resolved: {new Date(issue.resolved_at).toLocaleDateString()}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Photo */}
+                        {issue.photo_url && (
+                          <div className="bg-gray-50 p-3 rounded-lg">
+                            <p className="text-sm text-gray-600">📸 Photo evidence attached</p>
+                            <p className="text-xs text-gray-500">{issue.photo_url}</p>
+                          </div>
+                        )}
+
+                        {/* Status Timeline */}
+                        <div className="bg-gray-50 p-4 rounded-lg">
+                          <h4 className="text-sm font-medium text-gray-700 mb-2">Status Timeline</h4>
+                          <div className="space-y-1 text-xs text-gray-600">
+                            <div className="flex items-center">
+                              <div className="w-2 h-2 bg-gray-400 rounded-full mr-2"></div>
+                              Reported: {new Date(issue.created_at).toLocaleString()}
+                            </div>
+                            {issue.status !== 'reported' && (
+                              <div className="flex items-center">
+                                <div className="w-2 h-2 bg-yellow-400 rounded-full mr-2"></div>
+                                Status updated to: {issue.status.replace('_', ' ')}
+                              </div>
+                            )}
+                            {issue.resolved_at && (
+                              <div className="flex items-center">
+                                <div className="w-2 h-2 bg-green-400 rounded-full mr-2"></div>
+                                Resolved: {new Date(issue.resolved_at).toLocaleString()}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
