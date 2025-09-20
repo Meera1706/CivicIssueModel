@@ -352,7 +352,7 @@ const AdminDashboard = () => {
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-gray-500">
                             <div className="flex items-center">
                               <MapPin className="w-4 h-4 mr-1" />
-                              {issue.location.lat.toFixed(4)}, {issue.location.lng.toFixed(4)}
+                              {issue.location ? `${issue.location.lat.toFixed(4)}, ${issue.location.lng.toFixed(4)}` : 'Location not available'}
                             </div>
                             <div className="flex items-center">
                               <Clock className="w-4 h-4 mr-1" />

@@ -34,10 +34,11 @@ const IssueMap = ({ issues }) => {
   const defaultCenter = [40.7128, -74.0060];
   
   // Calculate map center based on issues
-  const mapCenter = issues.length > 0 
+  const validIssues = issues.filter(issue => issue.location && issue.location.lat && issue.location.lng);
+  const mapCenter = validIssues.length > 0 
     ? [
-        issues.reduce((sum, issue) => sum + issue.location.lat, 0) / issues.length,
-        issues.reduce((sum, issue) => sum + issue.location.lng, 0) / issues.length
+        validIssues.reduce((sum, issue) => sum + issue.location.lat, 0) / validIssues.length,
+        validIssues.reduce((sum, issue) => sum + issue.location.lng, 0) / validIssues.length
       ]
     : defaultCenter;
 
@@ -63,7 +64,7 @@ const IssueMap = ({ issues }) => {
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
         
-        {issues.map((issue) => (
+        {validIssues.map((issue) => (
           <Marker
             key={issue.issue_id}
             position={[issue.location.lat, issue.location.lng]}

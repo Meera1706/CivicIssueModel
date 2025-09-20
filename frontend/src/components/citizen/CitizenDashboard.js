@@ -228,7 +228,7 @@ const CitizenDashboard = () => {
                               </Badge>
                               <span className="text-xs text-gray-500 flex items-center">
                                 <MapPin className="w-3 h-3 mr-1" />
-                                {issue.location.lat.toFixed(4)}, {issue.location.lng.toFixed(4)}
+                                {issue.location ? `${issue.location.lat.toFixed(4)}, ${issue.location.lng.toFixed(4)}` : 'Location not available'}
                               </span>
                               <span className="text-xs text-gray-500 flex items-center">
                                 <Clock className="w-3 h-3 mr-1" />
@@ -348,7 +348,7 @@ const CitizenDashboard = () => {
                         <div className="flex items-center flex-wrap gap-6 text-sm text-gray-500">
                           <div className="flex items-center">
                             <MapPin className="w-4 h-4 mr-1" />
-                            {issue.location.lat.toFixed(4)}, {issue.location.lng.toFixed(4)}
+                            {issue.location ? `${issue.location.lat.toFixed(4)}, ${issue.location.lng.toFixed(4)}` : 'Location not available'}
                           </div>
                           <Badge className={`${getPriorityColor(issue.priority)} text-xs`}>
                             {issue.priority} priority

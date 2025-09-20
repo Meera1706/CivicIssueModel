@@ -30,6 +30,8 @@ const ReportIssue = ({ onIssueSubmitted }) => {
     description: '',
     priority: 'medium',
     location: null,
+    manualLat: '',
+    manualLng: '',
     category: '',
     photo: null
   });
@@ -79,6 +81,8 @@ const ReportIssue = ({ onIssueSubmitted }) => {
     
     const LOCATION_THRESHOLD = 0.001; // ~100 meters
     const similarIssues = issues.filter(issue => {
+      if (!issue.location) return false; // Skip issues without location
+      
       const distance = Math.sqrt(
         Math.pow(issue.location.lat - location.lat, 2) + 
         Math.pow(issue.location.lng - location.lng, 2)
@@ -103,7 +107,9 @@ const ReportIssue = ({ onIssueSubmitted }) => {
           };
           setReportForm({
             ...reportForm,
-            location: newLocation
+            location: newLocation,
+            manualLat: '', // Clear manual coordinates when GPS is captured
+            manualLng: ''
           });
           
           // Check for duplicates when location is set
@@ -187,10 +193,14 @@ const ReportIssue = ({ onIssueSubmitted }) => {
     e.preventDefault();
     setIsReporting(true);
 
-    if (!reportForm.location) {
+    // Check if we have either GPS location or manual coordinates
+    const hasGPSLocation = reportForm.location;
+    const hasManualCoords = reportForm.manualLat && reportForm.manualLng;
+    
+    if (!hasGPSLocation && !hasManualCoords) {
       toast({
         title: "Location Required",
-        description: "Please capture your location before submitting.",
+        description: "Please capture your location or enter coordinates manually before submitting.",
         variant: "destructive"
       });
       setIsReporting(false);
@@ -227,11 +237,20 @@ const ReportIssue = ({ onIssueSubmitted }) => {
         description: "Your report has been added to an existing similar issue. Thank you for helping!",
       });
     } else {
+      // Create location object from GPS or manual coordinates
+      let issueLocation = reportForm.location;
+      if (!issueLocation && reportForm.manualLat && reportForm.manualLng) {
+        issueLocation = {
+          lat: parseFloat(reportForm.manualLat),
+          lng: parseFloat(reportForm.manualLng)
+        };
+      }
+
       // Create new issue
       const newIssue = {
         title: reportForm.title,
         description: reportForm.description,
-        location: reportForm.location,
+        location: issueLocation,
         status: 'reported',
         priority: reportForm.priority,
         category: reportForm.category,
@@ -255,6 +274,8 @@ const ReportIssue = ({ onIssueSubmitted }) => {
       description: '',
       priority: 'medium',
       location: null,
+      manualLat: '',
+      manualLng: '',
       category: '',
       photo: null
     });
@@ -438,13 +459,95 @@ const ReportIssue = ({ onIssueSubmitted }) => {
                 </div>
               )}
             </div>
+            
+            {/* Manual Coordinates Input */}
+            <div className="mt-3">
+              <div className="flex items-center mb-2">
+                <div className="flex-1 border-t border-gray-300"></div>
+                <span className="px-3 text-sm text-gray-500">OR</span>
+                <div className="flex-1 border-t border-gray-300"></div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm">Enter coordinates manually</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label htmlFor="manual-lat" className="text-xs text-gray-600">Latitude</Label>
+                    <Input
+                      id="manual-lat"
+                      type="number"
+                      step="any"
+                      placeholder="e.g., 28.6139"
+                      value={reportForm.manualLat}
+                      onChange={(e) => {
+                        const newLat = e.target.value;
+                        const updatedForm = {
+                          ...reportForm,
+                          manualLat: newLat,
+                          location: null // Clear GPS location when manual coords are entered
+                        };
+                        setReportForm(updatedForm);
+                        
+                        // Check for duplicates if both coords and title are available
+                        if (newLat && reportForm.manualLng && reportForm.title) {
+                          const manualLocation = {
+                            lat: parseFloat(newLat),
+                            lng: parseFloat(reportForm.manualLng)
+                          };
+                          const duplicates = checkForDuplicates(reportForm.title, manualLocation);
+                          setDuplicateIssues(duplicates);
+                          setShowDuplicateWarning(duplicates.length > 0);
+                        }
+                      }}
+                      className="w-full"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="manual-lng" className="text-xs text-gray-600">Longitude</Label>
+                    <Input
+                      id="manual-lng"
+                      type="number"
+                      step="any"
+                      placeholder="e.g., 77.2090"
+                      value={reportForm.manualLng}
+                      onChange={(e) => {
+                        const newLng = e.target.value;
+                        const updatedForm = {
+                          ...reportForm,
+                          manualLng: newLng,
+                          location: null // Clear GPS location when manual coords are entered
+                        };
+                        setReportForm(updatedForm);
+                        
+                        // Check for duplicates if both coords and title are available
+                        if (reportForm.manualLat && newLng && reportForm.title) {
+                          const manualLocation = {
+                            lat: parseFloat(reportForm.manualLat),
+                            lng: parseFloat(newLng)
+                          };
+                          const duplicates = checkForDuplicates(reportForm.title, manualLocation);
+                          setDuplicateIssues(duplicates);
+                          setShowDuplicateWarning(duplicates.length > 0);
+                        }
+                      }}
+                      className="w-full"
+                    />
+                  </div>
+                </div>
+                {reportForm.manualLat && reportForm.manualLng && (
+                  <div className="flex items-center text-sm text-blue-600">
+                    <CheckCircle className="w-4 h-4 mr-1" />
+                    Manual coordinates: ({reportForm.manualLat}, {reportForm.manualLng})
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Submit Button */}
           <Button 
             type="submit" 
             className="w-full bg-blue-600 hover:bg-blue-700"
-            disabled={isReporting || !reportForm.location || !reportForm.category}
+            disabled={isReporting || (!reportForm.location && !(reportForm.manualLat && reportForm.manualLng)) || !reportForm.category}
           >
             {isReporting ? (
               <>
