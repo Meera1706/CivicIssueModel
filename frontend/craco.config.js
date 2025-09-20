@@ -43,4 +43,13 @@ module.exports = {
       return webpackConfig;
     },
   },
+  devServer: {
+    port: 3000,
+    host: 'localhost',
+    hot: true,
+    liveReload: true,
+    client: {
+      webSocketURL: 'ws://localhost:3000/ws'
+    }
+  },
 };
