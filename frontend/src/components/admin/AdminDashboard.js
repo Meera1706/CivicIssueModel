@@ -392,6 +392,10 @@ const AdminDashboard = () => {
             </Card>
           </TabsContent>
 
+          <TabsContent value="verification">
+            <IssueVerification />
+          </TabsContent>
+
           <TabsContent value="map">
             <Card>
               <CardHeader>
