@@ -409,49 +409,7 @@ const AdminDashboard = () => {
           </TabsContent>
 
           <TabsContent value="analytics">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Issue Status Distribution</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {Object.entries(issuesByStatus).map(([status, statusIssues]) => (
-                      <div key={status} className="flex items-center justify-between">
-                        <span className="flex items-center">
-                          <div className={`w-3 h-3 rounded-full ${getStatusColor(status)} mr-3`}></div>
-                          {status.replace('_', ' ').charAt(0).toUpperCase() + status.replace('_', ' ').slice(1)}
-                        </span>
-                        <Badge variant="secondary">{statusIssues.length}</Badge>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Department Workload</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {departments.map((dept) => {
-                      const deptWorkers = workers.filter(w => w.department_id === dept.department_id);
-                      const deptAssignments = taskAssignments.filter(task => 
-                        deptWorkers.some(worker => worker.worker_id === task.worker_id)
-                      );
-                      
-                      return (
-                        <div key={dept.department_id} className="flex items-center justify-between">
-                          <span className="text-sm">{dept.department_name}</span>
-                          <Badge variant="secondary">{deptAssignments.length} tasks</Badge>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+            <Analytics />
           </TabsContent>
         </Tabs>
 
