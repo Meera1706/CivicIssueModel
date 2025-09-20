@@ -15,7 +15,10 @@ import {
   MapPin,
   User,
   MessageSquare,
-  AlertTriangle
+  AlertTriangle,
+  ThumbsUp,
+  ThumbsDown,
+  X
 } from 'lucide-react';
 
 const IssueVerification = () => {
@@ -31,11 +34,15 @@ const IssueVerification = () => {
   const [selectedIssue, setSelectedIssue] = useState(null);
   const [verificationNotes, setVerificationNotes] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [showPhotoModal, setShowPhotoModal] = useState(null);
 
-  // Get issues that need verification (completed tasks)
+  // Get issues that need verification (completed tasks and pending_review tasks)
   const issuesNeedingVerification = issues.filter(issue => {
     const task = taskAssignments.find(t => t.issue_id === issue.issue_id);
-    return task && task.status === 'completed' && issue.status !== 'resolved' && issue.status !== 'closed';
+    return task && (
+      (task.status === 'completed' && issue.status !== 'resolved' && issue.status !== 'closed') ||
+      (task.status === 'pending_review')
+    );
   });
 
   const getWorkerInfo = (workerId) => {
@@ -110,6 +117,59 @@ const IssueVerification = () => {
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  const handleApproveCompletion = (taskId, issueId) => {
+    // Update task status to completed
+    const updatedTasks = taskAssignments.map(task => 
+      task.assignment_id === taskId 
+        ? { ...task, status: 'completed', approved_at: new Date().toISOString(), approved_by: 'admin_1' }
+        : task
+    );
+    updateTaskAssignments(updatedTasks);
+
+    // Update issue status to resolved
+    const updatedIssues = issues.map(issue => 
+      issue.issue_id === issueId 
+        ? { ...issue, status: 'resolved', resolved_at: new Date().toISOString() }
+        : issue
+    );
+    updateIssues(updatedIssues);
+
+    toast({
+      title: "Completion Approved",
+      description: "The task completion has been approved and issue marked as resolved.",
+    });
+  };
+
+  const handleRejectCompletion = (taskId, issueId) => {
+    // Revert task status back to in_progress
+    const updatedTasks = taskAssignments.map(task => 
+      task.assignment_id === taskId 
+        ? { 
+            ...task, 
+            status: 'in_progress', 
+            completion_photo: null, 
+            rejected_at: new Date().toISOString(),
+            rejected_by: 'admin_1'
+          }
+        : task
+    );
+    updateTaskAssignments(updatedTasks);
+
+    // Update issue status back to in_progress
+    const updatedIssues = issues.map(issue => 
+      issue.issue_id === issueId 
+        ? { ...issue, status: 'in_progress' }
+        : issue
+    );
+    updateIssues(updatedIssues);
+
+    toast({
+      title: "Completion Rejected",
+      description: "The task has been sent back to the worker for proper completion.",
+      variant: "destructive"
+    });
   };
 
   const getPriorityColor = (priority) => {
@@ -214,39 +274,125 @@ const IssueVerification = () => {
                     </div>
                   )}
 
-                  {/* Original Photo */}
+                  {/* Original Issue Photo */}
                   {issue.photo_url && (
                     <div className="space-y-2">
                       <h4 className="text-sm font-medium text-gray-700">Original Issue Photo</h4>
                       <div className="border rounded-lg p-3 bg-gray-50">
-                        <div className="flex items-center space-x-2 text-gray-600">
-                          <Camera className="w-4 h-4" />
-                          <span className="text-sm">Issue documentation photo</span>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-2 text-gray-600">
+                            <Camera className="w-4 h-4" />
+                            <span className="text-sm">Issue documentation photo</span>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowPhotoModal({ url: issue.photo_url, type: 'issue' })}
+                            className="text-xs"
+                          >
+                            <Eye className="w-4 h-4 mr-1" />
+                            View Photo
+                          </Button>
                         </div>
                         <p className="text-xs text-gray-500 mt-1">
-                          URL: {issue.photo_url}
+                          Reported by citizen
                         </p>
                       </div>
                     </div>
                   )}
 
-                  {/* Worker's Proof Photo (Simulated) */}
-                  <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-gray-700">Worker's Completion Proof</h4>
-                    <div className="border rounded-lg p-3 bg-green-50">
-                      <div className="flex items-center space-x-2 text-green-700">
-                        <Camera className="w-4 h-4" />
-                        <span className="text-sm">Resolution proof photo</span>
+                  {/* Worker's Completion Photo */}
+                  {task?.completion_photo && (
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-medium text-gray-700">Worker's Completion Proof</h4>
+                      <div className="border rounded-lg p-3 bg-green-50">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-2 text-green-700">
+                            <Camera className="w-4 h-4" />
+                            <span className="text-sm">Completion photo uploaded</span>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowPhotoModal({ url: task.completion_photo, type: 'completion' })}
+                            className="text-xs"
+                          >
+                            <Eye className="w-4 h-4 mr-1" />
+                            View Photo
+                          </Button>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-1">
+                          Submitted: {task.completed_at ? new Date(task.completed_at).toLocaleDateString() : 'Recently'}
+                        </p>
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">
-                        Simulated: proof_photo_worker_{worker?.worker_id}_{Date.now()}.jpg
-                      </p>
                     </div>
-                  </div>
+                  )}
+
+                  {/* Debug Info for Pending Review Tasks */}
+                  {task?.status === 'pending_review' && !task?.completion_photo && (
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-medium text-gray-700">Worker's Completion Proof</h4>
+                      <div className="border rounded-lg p-3 bg-yellow-50 border-yellow-200">
+                        <div className="flex items-center space-x-2 text-yellow-700">
+                          <AlertTriangle className="w-4 h-4" />
+                          <span className="text-sm">No photo data found</span>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-1">
+                          This task is marked as pending review but no completion photo is stored. 
+                          Task status: {task?.status} | Photo: {task?.completion_photo ? 'Available' : 'Missing'}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Worker's Proof Photo (Simulated for older tasks) */}
+                  {!task?.completion_photo && task?.status === 'completed' && (
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-medium text-gray-700">Worker's Completion Proof</h4>
+                      <div className="border rounded-lg p-3 bg-green-50">
+                        <div className="flex items-center space-x-2 text-green-700">
+                          <Camera className="w-4 h-4" />
+                          <span className="text-sm">Resolution proof photo (simulated)</span>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-1">
+                          Simulated: proof_photo_worker_{worker?.worker_id}_{Date.now()}.jpg
+                        </p>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Verification Actions */}
                   <div className="pt-4 border-t">
-                    {selectedIssue === issue.issue_id ? (
+                    {task?.status === 'pending_review' ? (
+                      // Actions for pending_review tasks (photo-based completion)
+                      <div className="space-y-4">
+                        <Alert>
+                          <Camera className="h-4 w-4" />
+                          <AlertDescription>
+                            This task is awaiting photo review. The worker has submitted completion proof.
+                          </AlertDescription>
+                        </Alert>
+                        
+                        <div className="flex space-x-3">
+                          <Button 
+                            onClick={() => handleApproveCompletion(task.assignment_id, issue.issue_id)}
+                            className="bg-green-600 hover:bg-green-700"
+                          >
+                            <ThumbsUp className="w-4 h-4 mr-2" />
+                            Approve Completion
+                          </Button>
+                          
+                          <Button 
+                            onClick={() => handleRejectCompletion(task.assignment_id, issue.issue_id)}
+                            variant="destructive"
+                          >
+                            <ThumbsDown className="w-4 h-4 mr-2" />
+                            Reject & Send Back
+                          </Button>
+                        </div>
+                      </div>
+                    ) : selectedIssue === issue.issue_id ? (
+                      // Actions for completed tasks (traditional verification)
                       <div className="space-y-4">
                         <div className="space-y-2">
                           <label className="text-sm font-medium">Verification Notes</label>
@@ -289,7 +435,7 @@ const IssueVerification = () => {
                           </Button>
                         </div>
                       </div>
-                    ) : (
+                    ) : task?.status === 'completed' ? (
                       <Button 
                         onClick={() => setSelectedIssue(issue.issue_id)}
                         className="bg-blue-600 hover:bg-blue-700"
@@ -297,7 +443,7 @@ const IssueVerification = () => {
                         <Eye className="w-4 h-4 mr-2" />
                         Review & Verify
                       </Button>
-                    )}
+                    ) : null}
                   </div>
                 </CardContent>
               </Card>
@@ -324,6 +470,43 @@ const IssueVerification = () => {
           </ul>
         </CardContent>
       </Card>
+
+      {/* Photo Modal */}
+      {showPhotoModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-4xl max-h-[90vh] overflow-auto mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold">
+                {showPhotoModal.type === 'issue' ? 'Issue Documentation Photo' : 'Worker Completion Photo'}
+              </h3>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowPhotoModal(null)}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+            
+            <div className="border rounded-lg overflow-hidden">
+              <img
+                src={showPhotoModal.url}
+                alt={showPhotoModal.type === 'issue' ? 'Issue documentation' : 'Worker completion proof'}
+                className="w-full max-h-[70vh] object-contain"
+              />
+            </div>
+            
+            <div className="mt-4 text-center">
+              <Button
+                onClick={() => setShowPhotoModal(null)}
+                variant="outline"
+              >
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

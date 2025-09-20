@@ -144,16 +144,18 @@ const ReportIssue = ({ onIssueSubmitted }) => {
   const handlePhotoUpload = (event) => {
     const file = event.target.files[0];
     if (file) {
-      // Simulate photo upload to Cloudinary
-      const mockCloudinaryUrl = `https://res.cloudinary.com/demo/image/upload/sample_${Date.now()}.jpg`;
-      setReportForm({
-        ...reportForm,
-        photo: {
-          file: file,
-          url: mockCloudinaryUrl,
-          name: file.name
-        }
-      });
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setReportForm({
+          ...reportForm,
+          photo: {
+            file: file,
+            url: e.target.result, // This will be the base64 string
+            name: file.name
+          }
+        });
+      };
+      reader.readAsDataURL(file);
       
       toast({
         title: "Photo uploaded",

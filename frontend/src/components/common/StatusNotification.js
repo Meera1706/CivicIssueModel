@@ -74,6 +74,8 @@ const StatusNotification = () => {
         return `A worker has been assigned to your issue "${issueTitle}".`;
       case 'in_progress': 
         return `Work has started on your issue "${issueTitle}".`;
+      case 'pending_review': 
+        return `Work on your issue "${issueTitle}" is complete and under admin review.`;
       case 'resolved': 
         return `Your issue "${issueTitle}" has been resolved! Thank you for reporting.`;
       case 'closed': 
@@ -88,6 +90,7 @@ const StatusNotification = () => {
       case 'reported': return 'border-gray-300 bg-gray-50';
       case 'assigned': return 'border-yellow-300 bg-yellow-50';
       case 'in_progress': return 'border-blue-300 bg-blue-50';
+      case 'pending_review': return 'border-purple-300 bg-purple-50';
       case 'resolved': return 'border-green-300 bg-green-50';
       case 'closed': return 'border-gray-300 bg-gray-50';
       default: return 'border-gray-300 bg-gray-50';

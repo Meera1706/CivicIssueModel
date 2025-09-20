@@ -6,6 +6,7 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { Label } from '../ui/label';
 import { useToast } from '../../hooks/use-toast';
 import IssueMap from './components/IssueMap';
 import Analytics from './Analytics';
@@ -23,7 +24,10 @@ import {
   TrendingUp,
   Calendar,
   UserCheck,
-  Eye
+  Eye,
+  Camera,
+  ThumbsUp,
+  ThumbsDown
 } from 'lucide-react';
 
 const AdminDashboard = () => {
@@ -40,6 +44,7 @@ const AdminDashboard = () => {
   
   const [activeTab, setActiveTab] = useState('overview');
   const [selectedIssue, setSelectedIssue] = useState(null);
+  const [showPhotoModal, setShowPhotoModal] = useState(null);
 
   const handleLogout = () => {
     logout();
@@ -77,6 +82,59 @@ const AdminDashboard = () => {
     setSelectedIssue(null);
   };
 
+  const handleApproveCompletion = (taskId, issueId) => {
+    // Update task status to completed
+    const updatedTasks = taskAssignments.map(task => 
+      task.assignment_id === taskId 
+        ? { ...task, status: 'completed', approved_at: new Date().toISOString(), approved_by: user.id }
+        : task
+    );
+    updateTaskAssignments(updatedTasks);
+
+    // Update issue status to resolved
+    const updatedIssues = issues.map(issue => 
+      issue.issue_id === issueId 
+        ? { ...issue, status: 'resolved', resolved_at: new Date().toISOString() }
+        : issue
+    );
+    localStorage.setItem('issues', JSON.stringify(updatedIssues));
+
+    toast({
+      title: "Completion Approved",
+      description: "The task completion has been approved and issue marked as resolved.",
+    });
+  };
+
+  const handleRejectCompletion = (taskId, issueId) => {
+    // Revert task status back to in_progress
+    const updatedTasks = taskAssignments.map(task => 
+      task.assignment_id === taskId 
+        ? { 
+            ...task, 
+            status: 'in_progress', 
+            completion_photo: null, 
+            rejected_at: new Date().toISOString(),
+            rejected_by: user.id
+          }
+        : task
+    );
+    updateTaskAssignments(updatedTasks);
+
+    // Update issue status back to in_progress
+    const updatedIssues = issues.map(issue => 
+      issue.issue_id === issueId 
+        ? { ...issue, status: 'in_progress' }
+        : issue
+    );
+    localStorage.setItem('issues', JSON.stringify(updatedIssues));
+
+    toast({
+      title: "Completion Rejected",
+      description: "The task has been sent back to the worker for proper completion.",
+      variant: "destructive"
+    });
+  };
+
   // Statistics
   const totalIssues = issues.length;
   const reportedIssues = issues.filter(issue => issue.status === 'reported').length;
@@ -103,6 +161,7 @@ const AdminDashboard = () => {
       case 'reported': return 'bg-gray-500';
       case 'assigned': return 'bg-yellow-500';
       case 'in_progress': return 'bg-blue-500';
+      case 'pending_review': return 'bg-purple-500';
       case 'resolved': return 'bg-green-500';
       case 'closed': return 'bg-gray-700';
       default: return 'bg-gray-500';
@@ -364,6 +423,27 @@ const AdminDashboard = () => {
                             </div>
                           </div>
 
+                          {/* Issue Photo */}
+                          {issue.photo_url && (
+                            <div className="bg-gray-50 p-3 rounded-lg">
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center text-sm text-gray-600">
+                                  <Camera className="w-4 h-4 mr-2" />
+                                  Issue documentation photo available
+                                </div>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setShowPhotoModal(issue.photo_url)}
+                                  className="text-xs"
+                                >
+                                  <Eye className="w-4 h-4 mr-1" />
+                                  View Photo
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+
                           {assignedWorker && (
                             <div className="bg-blue-50 p-3 rounded-lg">
                               <p className="text-sm text-blue-800">
@@ -448,6 +528,25 @@ const AdminDashboard = () => {
                 </div>
               </CardContent>
             </Card>
+          </div>
+        )}
+
+        {/* Photo Modal */}
+        {showPhotoModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setShowPhotoModal(null)}>
+            <div className="bg-white rounded-lg p-4 max-w-3xl max-h-[90vh] overflow-auto">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-semibold">Issue Documentation Photo</h3>
+                <Button variant="outline" size="sm" onClick={() => setShowPhotoModal(null)}>
+                  ✕
+                </Button>
+              </div>
+              <img
+                src={showPhotoModal}
+                alt="Issue documentation"
+                className="max-w-full max-h-[70vh] object-contain mx-auto rounded-lg"
+              />
+            </div>
           </div>
         )}
       </main>

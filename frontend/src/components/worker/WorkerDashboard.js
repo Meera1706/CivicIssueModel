@@ -5,6 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
 import { useToast } from '../../hooks/use-toast';
 import { 
   HardHat, 
@@ -16,7 +18,9 @@ import {
   MapPin,
   Play,
   CheckSquare,
-  Camera
+  Camera,
+  Upload,
+  X
 } from 'lucide-react';
 
 const WorkerDashboard = () => {
@@ -25,6 +29,9 @@ const WorkerDashboard = () => {
   const { toast } = useToast();
   
   const [activeTab, setActiveTab] = useState('tasks');
+  const [showPhotoUpload, setShowPhotoUpload] = useState(null); // taskId for which photo upload is shown
+  const [completionPhoto, setCompletionPhoto] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(null);
 
   // Get worker's department
   const workerDepartment = departments.find(dept => dept.department_id === user.department_id);
@@ -71,26 +78,79 @@ const WorkerDashboard = () => {
   };
 
   const handleCompleteTask = (taskId, issueId) => {
-    // Update task status to completed
-    const updatedTasks = taskAssignments.map(task => 
-      task.assignment_id === taskId 
-        ? { ...task, status: 'completed' }
-        : task
-    );
-    updateTaskAssignments(updatedTasks);
+    // Show photo upload modal instead of directly completing
+    setShowPhotoUpload({ taskId, issueId });
+  };
 
-    // Update issue status to resolved
-    const updatedIssues = issues.map(issue => 
-      issue.issue_id === issueId 
-        ? { ...issue, status: 'resolved', resolved_at: new Date().toISOString() }
-        : issue
-    );
-    updateIssues(updatedIssues);
-    
-    toast({
-      title: "Task Completed",
-      description: "Task marked as completed and issue resolved.",
-    });
+  const handlePhotoSelect = (event) => {
+    const file = event.target.files[0];
+    if (file) {
+      setCompletionPhoto(file);
+      
+      // Create preview URL
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setPhotoPreview(e.target.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSubmitCompletion = () => {
+    if (!completionPhoto) {
+      toast({
+        title: "Photo Required",
+        description: "Please upload a photo as proof of completion.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const { taskId, issueId } = showPhotoUpload;
+
+    // Convert photo to base64 for storage
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const photoData = e.target.result;
+
+      // Update task status to pending_review (waiting for admin approval)
+      const updatedTasks = taskAssignments.map(task => 
+        task.assignment_id === taskId 
+          ? { 
+              ...task, 
+              status: 'pending_review',
+              completion_photo: photoData,
+              completed_at: new Date().toISOString()
+            }
+          : task
+      );
+      updateTaskAssignments(updatedTasks);
+
+      // Update issue status to pending_review
+      const updatedIssues = issues.map(issue => 
+        issue.issue_id === issueId 
+          ? { ...issue, status: 'pending_review' }
+          : issue
+      );
+      updateIssues(updatedIssues);
+
+      // Reset modal state
+      setShowPhotoUpload(null);
+      setCompletionPhoto(null);
+      setPhotoPreview(null);
+      
+      toast({
+        title: "Completion Submitted",
+        description: "Your work has been submitted for admin review.",
+      });
+    };
+    reader.readAsDataURL(completionPhoto);
+  };
+
+  const handleCancelPhotoUpload = () => {
+    setShowPhotoUpload(null);
+    setCompletionPhoto(null);
+    setPhotoPreview(null);
   };
 
   const getTaskStatus = (issueId) => {
@@ -104,6 +164,7 @@ const WorkerDashboard = () => {
       case 'accepted': return 'bg-blue-500';
       case 'completed': return 'bg-green-500';
       case 'in_progress': return 'bg-orange-500';
+      case 'pending_review': return 'bg-purple-500';
       default: return 'bg-gray-500';
     }
   };
@@ -123,6 +184,7 @@ const WorkerDashboard = () => {
     ['accepted', 'in_progress'].includes(getTaskStatus(issue.issue_id)) || 
     issue.status === 'in_progress'
   );
+  const pendingReviewTasks = assignedIssues.filter(issue => getTaskStatus(issue.issue_id) === 'pending_review');
   const completedTasks = assignedIssues.filter(issue => getTaskStatus(issue.issue_id) === 'completed');
 
   return (
@@ -197,6 +259,17 @@ const WorkerDashboard = () => {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Under Review</CardTitle>
+              <Camera className="h-4 w-4 text-purple-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{pendingReviewTasks.length}</div>
+              <p className="text-xs text-muted-foreground">Awaiting approval</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Department</CardTitle>
               <HardHat className="h-4 w-4 text-orange-500" />
             </CardHeader>
@@ -216,6 +289,10 @@ const WorkerDashboard = () => {
             <TabsTrigger value="active" className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4" />
               Active Work
+            </TabsTrigger>
+            <TabsTrigger value="review" className="flex items-center gap-2">
+              <Camera className="w-4 h-4" />
+              Under Review
             </TabsTrigger>
             <TabsTrigger value="completed" className="flex items-center gap-2">
               <CheckCircle className="w-4 h-4" />
@@ -365,6 +442,61 @@ const WorkerDashboard = () => {
             </Card>
           </TabsContent>
 
+          <TabsContent value="review">
+            <Card>
+              <CardHeader>
+                <CardTitle>Under Review</CardTitle>
+                <CardDescription>Tasks submitted and awaiting admin approval</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {pendingReviewTasks.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Camera className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                    <h3 className="text-lg font-medium text-gray-900 mb-2">No tasks under review</h3>
+                    <p className="text-gray-500">Completed tasks will appear here while awaiting admin approval.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {pendingReviewTasks.map((issue) => {
+                      const task = workerTasks.find(t => t.issue_id === issue.issue_id);
+                      
+                      return (
+                        <div key={issue.issue_id} className="border rounded-lg p-6 space-y-4 bg-purple-50 border-purple-200">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <div className="flex items-center space-x-3 mb-2">
+                                <h3 className="text-lg font-semibold text-gray-900">{issue.title}</h3>
+                                <Badge className={`${getStatusColor(task?.status)} text-white text-xs`}>
+                                  Under Review
+                                </Badge>
+                              </div>
+                              <p className="text-gray-600 mb-4">{issue.description}</p>
+                              
+                              <div className="flex items-center space-x-6 text-sm text-gray-500">
+                                <div className="flex items-center">
+                                  <MapPin className="w-4 h-4 mr-1" />
+                                  {issue.location ? `${issue.location.lat.toFixed(4)}, ${issue.location.lng.toFixed(4)}` : 'Location not available'}
+                                </div>
+                                <div className="flex items-center">
+                                  <Clock className="w-4 h-4 mr-1" />
+                                  Submitted: {task?.completed_at ? new Date(task.completed_at).toLocaleDateString() : 'Recently'}
+                                </div>
+                                <div className="flex items-center">
+                                  <Camera className="w-4 h-4 mr-1" />
+                                  Photo uploaded
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           <TabsContent value="completed">
             <Card>
               <CardHeader>
@@ -417,6 +549,68 @@ const WorkerDashboard = () => {
           </TabsContent>
         </Tabs>
       </main>
+
+      {/* Photo Upload Modal */}
+      {showPhotoUpload && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold">Upload Completion Photo</h3>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleCancelPhotoUpload}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+            
+            <p className="text-gray-600 mb-4">
+              Please upload a photo as proof that you have completed this task.
+            </p>
+
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="completion-photo">Upload Photo</Label>
+                <Input
+                  id="completion-photo"
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoSelect}
+                  className="mt-1"
+                />
+              </div>
+
+              {photoPreview && (
+                <div className="border rounded-lg p-2">
+                  <img
+                    src={photoPreview}
+                    alt="Completion preview"
+                    className="w-full h-48 object-cover rounded"
+                  />
+                </div>
+              )}
+
+              <div className="flex space-x-3">
+                <Button
+                  onClick={handleSubmitCompletion}
+                  className="flex-1"
+                  disabled={!completionPhoto}
+                >
+                  <Upload className="w-4 h-4 mr-2" />
+                  Submit Completion
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={handleCancelPhotoUpload}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

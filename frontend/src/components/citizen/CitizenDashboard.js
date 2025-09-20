@@ -54,6 +54,7 @@ const CitizenDashboard = () => {
       case 'reported': return 'bg-gray-500';
       case 'assigned': return 'bg-yellow-500';
       case 'in_progress': return 'bg-blue-500';
+      case 'pending_review': return 'bg-purple-500';
       case 'resolved': return 'bg-green-500';
       case 'closed': return 'bg-gray-700';
       default: return 'bg-gray-500';
