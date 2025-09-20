@@ -163,7 +163,7 @@ const AdminDashboard = () => {
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-4 mb-8">
+          <TabsList className="grid w-full grid-cols-5 mb-8">
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4" />
               Overview
@@ -171,6 +171,10 @@ const AdminDashboard = () => {
             <TabsTrigger value="issues" className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4" />
               Issues
+            </TabsTrigger>
+            <TabsTrigger value="verification" className="flex items-center gap-2">
+              <Eye className="w-4 h-4" />
+              Verification
             </TabsTrigger>
             <TabsTrigger value="map" className="flex items-center gap-2">
               <MapPin className="w-4 h-4" />
