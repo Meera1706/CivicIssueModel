@@ -8,6 +8,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { useToast } from '../../hooks/use-toast';
 import IssueMap from './components/IssueMap';
+import Analytics from './Analytics';
+import IssueVerification from './IssueVerification';
 import { 
   Shield, 
   LogOut, 
@@ -20,7 +22,8 @@ import {
   HardHat,
   TrendingUp,
   Calendar,
-  UserCheck
+  UserCheck,
+  Eye
 } from 'lucide-react';
 
 const AdminDashboard = () => {
